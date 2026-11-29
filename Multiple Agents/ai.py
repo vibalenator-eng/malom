@@ -123,12 +123,45 @@ def _feature_keys(game: Game, player: int, card: dict, declare: str | None) -> l
     ]
 
 
-def _learned_move(game: Game, player: int, moves: list[tuple[dict, str | None]], model: dict) -> tuple[dict, str | None]:
+LEARNED_CORRECTION_SCALE = 0.20
+LEARNED_CORRECTION_LIMIT = 0.60
+
+
+def _learned_correction(game: Game, player: int, card: dict, declare: str | None, model: dict | None) -> float:
+    """Return a deliberately small learned adjustment to a Master score.
+
+    The policy model is trained from comparatively small local archives, so it
+    may only break close Master decisions.  It can never outweigh the Monte
+    Carlo search by an unbounded amount.
+    """
+    if not model:
+        return 0.0
     weights = model.get("weights", {})
-    return max(
-        moves,
-        key=lambda move: _heuristic_score(game, player, *move) + sum(weights.get(key, 0.0) for key in _feature_keys(game, player, *move)),
-    )
+    raw = sum(weights.get(key, 0.0) for key in _feature_keys(game, player, card, declare))
+    return max(-LEARNED_CORRECTION_LIMIT, min(LEARNED_CORRECTION_LIMIT, raw * LEARNED_CORRECTION_SCALE))
+
+
+def _sampled_move(
+    game: Game,
+    player: int,
+    moves: list[tuple[dict, str | None]],
+    rng,
+    sample_count: int,
+    rollout_actions: int,
+    model: dict | None = None,
+) -> tuple[dict, str | None]:
+    """Rank legal moves using hidden-card samples and an optional small bias."""
+    best_move = moves[0]
+    best_score = float("-inf")
+    for move in moves:
+        total = sum(_sample_outcome(game, player, move, rng, rollout_actions) for _ in range(sample_count))
+        # This is the existing Master score.  Level 6 adds only a bounded
+        # correction after the same search, so no model means identical play.
+        score = total / sample_count + 0.12 * _heuristic_score(game, player, *move)
+        score += _learned_correction(game, player, *move, model)
+        if score > best_score:
+            best_move, best_score = move, score
+    return best_move
 
 
 def choose_move(game: Game, difficulty: int, *, rng=None, model: dict | None = None) -> tuple[dict, str | None]:
@@ -158,21 +191,16 @@ def choose_move(game: Game, difficulty: int, *, rng=None, model: dict | None = N
                 model = load_active_model()
             except OSError:
                 model = None
-        return _learned_move(game, player, moves, model) if model else max(moves, key=lambda move: _heuristic_score(game, player, *move))
+        # A learner is a Master search plus a tiny learned tie-breaker.  With
+        # no active model it deliberately behaves exactly like the Master.
+        return _sampled_move(game, player, moves, rng, 192, 4, model)
 
     # Level 4 samples 24 one-trick possibilities. Master samples 192 and
     # rolls each through two tricks, making it genuinely deeper rather than
     # merely a slower copy of level 4.
     sample_count = 24 if difficulty == 4 else 192
     rollout_actions = 2 if difficulty == 4 else 4
-    best_move = moves[0]
-    best_score = float("-inf")
-    for move in moves:
-        total = sum(_sample_outcome(game, player, move, rng, rollout_actions) for _ in range(sample_count))
-        score = total / sample_count + 0.12 * _heuristic_score(game, player, *move)
-        if score > best_score:
-            best_move, best_score = move, score
-    return best_move
+    return _sampled_move(game, player, moves, rng, sample_count, rollout_actions)
 
 
 def observation(game: Game, player: int) -> dict:

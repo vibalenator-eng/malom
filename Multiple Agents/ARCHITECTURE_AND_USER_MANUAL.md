@@ -131,7 +131,7 @@ The lobby offers five baseline levels and a sixth learner level when an active e
 Search levels do not know the opponent's actual hand or the talon's real order. They sample plausible unseen cards and use a simple response policy to estimate the result. This is a stronger decision aid, not a perfect solver.
 
 5. **Mester:** samples 192 possible hidden-card distributions and uses a bounded rollout that can look ahead through up to two tricks. It remains local, uses only its own hand plus public information, and is benchmarked against lower levels.
-6. **Tanuló:** uses an active, evaluated local model. The browser enables this level only after a model passes the offline promotion gate; without an active model, the engine safely falls back to the level-3 strategy.
+6. **Tanuló:** a Mesterrel azonos, 192 mintás Monte-Carlo elemzésből indul ki. Az aktív, helyben tanított modell csak egy korlátozott korrekciót ad a Mester pontszámához, ezért főleg egymáshoz közeli lépések között dönthet. A böngésző csak sikeres offline értékelés után engedi ezt a szintet; aktív modell nélkül a motor pontosan a Mesterrel azonos döntést hoz.
 
 The app saves each completed human-versus-computer deal to `data/ai_training_games.jsonl`, one compact JSON object per line. New records carry `source: "human_vs_ai"` and the model version; older records remain valid legacy human-versus-AI examples. The data folder and JSONL file are created only when the first AI game is completed while this updated server is running. A record includes the chosen difficulty, score, winner, the computer's own observed hand, public state, legal moves, and the computer's decisions with a final win/loss reward. It does not store the human's hidden hand or the undealt talon order.
 

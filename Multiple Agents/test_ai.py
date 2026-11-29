@@ -2,8 +2,9 @@
 from copy import deepcopy
 import random
 import unittest
+from unittest.mock import patch
 
-from ai import LEVELS, choose_move
+from ai import LEARNED_CORRECTION_LIMIT, LEVELS, _learned_correction, choose_move
 from rules import Game
 
 
@@ -37,6 +38,25 @@ class ComputerDifficultyTests(unittest.TestCase):
         first, first_declaration = choose_move(deepcopy(game), 5, rng=random.Random(77))
         second, second_declaration = choose_move(deepcopy(game), 5, rng=random.Random(77))
         self.assertEqual((first["id"], first_declaration), (second["id"], second_declaration))
+
+    def test_learner_without_weights_matches_master_with_the_same_seed(self):
+        game = Game.new(seed=444)
+        game.turn = 1
+        master = choose_move(deepcopy(game), 5, rng=random.Random(88))
+        with patch("learning.load_active_model", return_value=None):
+            learner = choose_move(deepcopy(game), 6, rng=random.Random(88))
+        self.assertEqual((master[0]["id"], master[1]), (learner[0]["id"], learner[1]))
+
+    def test_learner_correction_is_bounded_and_keeps_a_legal_move(self):
+        game = Game.new(seed=555)
+        game.turn = 1
+        card = game.legal_cards(1)[0]
+        model = {"weights": {"rank:" + card["rank"]: 1000.0, "leading:True": 1000.0}}
+        correction = _learned_correction(game, 1, card, None, model)
+        self.assertEqual(correction, LEARNED_CORRECTION_LIMIT)
+        selected, declaration = choose_move(game, 6, rng=random.Random(99), model=model)
+        self.assertIn(selected["id"], {item["id"] for item in game.legal_cards(1)})
+        self.assertIn(declaration, {None, "piros", "tok", "zold", "makk"})
 
 
 if __name__ == "__main__":
