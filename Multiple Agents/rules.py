@@ -35,23 +35,41 @@ class Game:
     won_trick: list[bool] | None = None
     tricks: list[int] | None = None
     closed_by: int | None = None
+    # The opponent's trick state at the instant the talon is closed.  This is
+    # needed for the 2/3 Bummerl-point rule when a closer later fails.
+    closed_opponent_had_trick: bool | None = None
     finished: bool = False
     winner: int | None = None
     end_reason: str = ""
     last_trick_winner: int | None = None
     message: str = ""
     played_ids: list[str] = field(default_factory=list)
+    names: list[str] = field(default_factory=lambda: ["Human", "Számítógép"])
 
     @classmethod
-    def new(cls, seed: int | None = None) -> "Game":
+    def new(
+        cls,
+        seed: int | None = None,
+        starting_player: int | None = None,
+        names: list[str] | None = None,
+    ) -> "Game":
+        """Deal a game and select which player leads the first trick."""
         deck = make_deck()
-        random.Random(seed).shuffle(deck)
+        generator = random.Random(seed)
+        generator.shuffle(deck)
+        # Keep the reusable engine deterministic by default. The server opts
+        # into a random starter only for a human-versus-computer room.
+        starter = 0 if starting_player is None else starting_player
+        if starter not in {0, 1}:
+            raise ValueError("A kezdő játékos csak 0 vagy 1 lehet.")
+        player_names = names or ["Human", "Számítógép"]
         # Five cards each, one face-up trump, then nine hidden cards.
         hands = [deck[:5], deck[5:10]]
         trump_card = deck[10]
         return cls(hands, deck[11:], trump_card, trump_card["suit"], points=[0, 0],
                    meld_points=[0, 0], won_trick=[False, False], tricks=[0, 0], last_trick=[],
-                   message="Piros kezd. Sok sikert!")
+                   turn=starter, names=player_names,
+                   message=f"{player_names[starter]} kezd. Sok sikert!")
 
     @property
     def talon_open(self) -> bool:
@@ -123,7 +141,7 @@ class Game:
         self.won_trick[trick_winner] = True
         self.tricks[trick_winner] += 1
         self.last_trick_winner = trick_winner
-        self.message = f"{('Piros' if trick_winner == 0 else 'Kék')} vitte az ütést."
+        self.message = f"{self.names[trick_winner]} vitte az ütést."
         if self.meld_points[trick_winner]:
             self.points[trick_winner] += self.meld_points[trick_winner]
             self.meld_points[trick_winner] = 0
@@ -159,6 +177,7 @@ class Game:
         if self.closed_by is not None or len(self.stock) < 2 or not any(self.tricks):
             raise ValueError("Betakarni az első ütés után, legalább két húzólapnál lehet.")
         self.closed_by = player
+        self.closed_opponent_had_trick = self.won_trick[1 - player]
         self.message = "A talon betakarva. Most már szín- és ütéskényszer van."
 
     def exchange_trump(self, player: int) -> None:
@@ -176,6 +195,26 @@ class Game:
         self.finished = True
         self.winner = winner
         self.end_reason = reason
+
+    def deal_result(self) -> dict | None:
+        """Return the completed deal's Bummerl value without parsing UI text."""
+        if not self.finished or self.winner is None:
+            return None
+        # An open-talon deal that runs out of cards is always worth one.
+        if self.closed_by is None and self.end_reason == "az utolsó ütést vitte":
+            return {"winner": self.winner, "game_points": 1, "category": "utolso_utes"}
+        # A closer who fails to reach 66 loses two, or three if the opponent
+        # had not yet won a trick when the talon was covered.
+        if self.closed_by is not None and self.winner != self.closed_by:
+            points = 2 if self.closed_opponent_had_trick else 3
+            return {"winner": self.winner, "game_points": points,
+                    "category": "takart_talon_bukas"}
+        loser = 1 - self.winner
+        if self.points[loser] >= 33:
+            return {"winner": self.winner, "game_points": 1, "category": "egy_pont"}
+        if self.won_trick[loser]:
+            return {"winner": self.winner, "game_points": 2, "category": "schneider"}
+        return {"winner": self.winner, "game_points": 3, "category": "schwarz"}
 
     def view(self, player: int, token: str, code: str, mode: str, names: list[str]) -> dict:
         can_close = not self.finished and player == self.turn and self.lead_card is None and self.closed_by is None and len(self.stock) >= 2 and any(self.tricks)

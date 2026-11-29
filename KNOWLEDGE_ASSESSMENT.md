@@ -10,13 +10,13 @@
 **A1.** Writing Python classes with inheritance and polymorphism
 - [ ] 0 - Never done
 - [ ] 1 - Heard of it
-- [ ] 2 - Attempted once
+- [x] 2 - Attempted once
 - [ ] 3 - Can do with documentation
 - [ ] 4 - Can do from memory
 - [ ] 5 - Teach others
 
 **A2.** Understanding async/await and concurrent programming
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can do with documentation
@@ -25,14 +25,14 @@
 
 **A3.** Using Flask or Django for REST APIs
 - [ ] 0 - Never heard
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can do with documentation
 - [ ] 4 - Can do from memory
 - [ ] 5 - Teach others
 
 **A4.** Understanding JWT authentication & tokens
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can do with documentation
@@ -41,7 +41,7 @@
 
 **A5.** Writing unit tests with pytest
 - [ ] 0 - Never heard
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can do with documentation
 - [ ] 4 - Can do from memory
@@ -53,7 +53,7 @@
 
 **B1.** SQL queries (SELECT, JOIN, WHERE, GROUP BY)
 - [ ] 0 - Never written
-- [ ] 1 - Tried once
+- [x] 1 - Tried once
 - [ ] 2 - Can write simple queries
 - [ ] 3 - Can write complex queries with help
 - [ ] 4 - Can write complex queries from memory
@@ -61,14 +61,14 @@
 
 **B2.** Database schema design (tables, relationships, normalization)
 - [ ] 0 - Never thought about it
-- [ ] 1 - Basic awareness
+- [x] 1 - Basic awareness
 - [ ] 2 - Designed simple schema with help
 - [ ] 3 - Can design schema with documentation
 - [ ] 4 - Can design from memory
 - [ ] 5 - Expert designer
 
 **B3.** Using ORMs (SQLAlchemy, Django ORM)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can use with documentation
@@ -76,7 +76,7 @@
 - [ ] 5 - Teach others
 
 **B4.** Understanding indexes, migrations, transactions
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Basic awareness
 - [ ] 3 - Understand with documentation
@@ -89,14 +89,14 @@
 
 **C1.** HTML/CSS/JavaScript basics
 - [ ] 0 - Never written
-- [ ] 1 - Tried once
+- [x] 1 - Tried once
 - [ ] 2 - Can write simple pages
 - [ ] 3 - Can write with documentation
 - [ ] 4 - Can write from memory
 - [ ] 5 - Teach others
 
 **C2.** React (components, state, hooks)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Built one small project
 - [ ] 3 - Can build with documentation
@@ -104,7 +104,7 @@
 - [ ] 5 - Teach others
 
 **C3.** CSS frameworks (Bootstrap, Tailwind)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Used once
 - [ ] 3 - Can use with documentation
@@ -112,7 +112,7 @@
 - [ ] 5 - Teach others
 
 **C4.** TypeScript (types, interfaces, generics)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can use with documentation
@@ -125,14 +125,14 @@
 
 **D1.** Docker (images, containers, Dockerfile)
 - [ ] 0 - Never heard
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Ran a container once
 - [ ] 3 - Can build/run with documentation
 - [ ] 4 - Can build from memory
 - [ ] 5 - Teach others
 
 **D2.** Docker Compose (multi-container orchestration)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can use with documentation
@@ -141,7 +141,7 @@
 
 **D3.** GitHub Actions (CI/CD pipelines)
 - [ ] 0 - Never heard
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Set up one workflow
 - [ ] 3 - Can set up with documentation
 - [ ] 4 - Can set up from memory
@@ -150,7 +150,7 @@
 **D4.** Linux command line (bash, permissions, processes)
 - [ ] 0 - Never used
 - [ ] 1 - Tried once
-- [ ] 2 - Can do basic tasks
+- [x] 2 - Can do basic tasks
 - [ ] 3 - Can do most tasks with help
 - [ ] 4 - Can do most from memory
 - [ ] 5 - Bash expert
@@ -159,7 +159,7 @@
 - [ ] 0 - Never heard
 - [ ] 1 - Basic awareness
 - [ ] 2 - Understand concepts
-- [ ] 3 - Can apply with documentation
+- [x] 3 - Can apply with documentation
 - [ ] 4 - Can apply from memory
 - [ ] 5 - Networking expert
 
@@ -169,14 +169,14 @@
 
 **E1.** REST API design (endpoints, status codes, JSON)
 - [ ] 0 - Never thought about
-- [ ] 1 - Basic awareness
+- [x] 1 - Basic awareness
 - [ ] 2 - Used an API before
 - [ ] 3 - Can design with documentation
 - [ ] 4 - Can design from memory
 - [ ] 5 - Teach others
 
 **E2.** OpenAPI/Swagger specification
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Looked at one spec
 - [ ] 3 - Can write with documentation
@@ -185,7 +185,7 @@
 
 **E3.** WebSocket for real-time communication
 - [ ] 0 - Never heard
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can implement with documentation
 - [ ] 4 - Can implement from memory
@@ -197,7 +197,7 @@
 
 **F1.** Git basics (commit, push, pull)
 - [ ] 0 - Never used
-- [ ] 1 - Cloned a repo once
+- [x] 1 - Cloned a repo once
 - [ ] 2 - Can do basic operations
 - [ ] 3 - Can do most with help
 - [ ] 4 - Can do from memory
@@ -205,7 +205,7 @@
 
 **F2.** Git branching & merging strategy
 - [ ] 0 - Never thought about
-- [ ] 1 - Aware of concept
+- [x] 1 - Aware of concept
 - [ ] 2 - Used branches once
 - [ ] 3 - Can follow strategy with help
 - [ ] 4 - Can execute from memory
@@ -213,7 +213,7 @@
 
 **F3.** Pull requests & code review workflow
 - [ ] 0 - Never done
-- [ ] 1 - Tried once
+- [x] 1 - Tried once
 - [ ] 2 - Can open PR
 - [ ] 3 - Can review code with help
 - [ ] 4 - Can review effectively
@@ -225,7 +225,7 @@
 
 **G1.** Understanding LLMs (ChatGPT, prompts, tokens)
 - [ ] 0 - Never used
-- [ ] 1 - Tried ChatGPT
+- [x] 1 - Tried ChatGPT
 - [ ] 2 - Understand basics
 - [ ] 3 - Can craft prompts
 - [ ] 4 - Understand mechanics
@@ -233,14 +233,14 @@
 
 **G2.** Using OpenAI/LLM API programmatically
 - [ ] 0 - Never done
-- [ ] 1 - Heard of it
+- [x] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can use with documentation
 - [ ] 4 - Can use from memory
 - [ ] 5 - Teach others
 
 **G3.** Vector embeddings & semantic search (RAG)
-- [ ] 0 - Never heard
+- [x] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Basic awareness
 - [ ] 3 - Understand with documentation
@@ -254,7 +254,7 @@
 **H1.** Project planning (timelines, milestones, dependencies)
 - [ ] 0 - Never done
 - [ ] 1 - Basic awareness
-- [ ] 2 - Planned small project
+- [x] 2 - Planned small project
 - [ ] 3 - Can plan with templates
 - [ ] 4 - Can plan complex project
 - [ ] 5 - Expert (your role)
@@ -263,7 +263,7 @@
 - [ ] 0 - Never heard
 - [ ] 1 - Heard of it
 - [ ] 2 - Attended sprint once
-- [ ] 3 - Understand concepts
+- [x] 3 - Understand concepts
 - [ ] 4 - Can facilitate sprints
 - [ ] 5 - Teach others
 
@@ -272,11 +272,11 @@
 - [ ] 1 - Basic awareness
 - [ ] 2 - Identified risks once
 - [ ] 3 - Can do with templates
-- [ ] 4 - Can do from experience
+- [x] 4 - Can do from experience
 - [ ] 5 - Expert
 
 **H4.** Dependency mapping & critical path analysis
-- [ ] 0 - Never done
+- [x] 0 - Never done
 - [ ] 1 - Heard of it
 - [ ] 2 - Attempted once
 - [ ] 3 - Can do with help
@@ -288,31 +288,31 @@
 ## SECTION I: LEARNING & PREFERENCES
 
 **I1.** How do you prefer to learn new technical concepts?
-- [ ] A - Video tutorials (visual & audio)
-- [ ] B - Reading documentation (text)
-- [ ] C - Building things hands-on (learn by doing)
-- [ ] D - Formal training/courses
-- [ ] E - Combination (specify below)
+- [x] A - Video tutorials (visual & audio)
+- [x] B - Reading documentation (text)
+- [x] C - Building things hands-on (learn by doing)
+- [x] D - Formal training/courses
+- [x] E - Combination (specify below)
 
 **I2.** When stuck on a problem, what's your first approach?
-- [ ] A - Read error message carefully, search for it
+- [x] A - Read error message carefully, search for it
 - [ ] B - Ask for help immediately
-- [ ] C - Spend time debugging/experimenting
-- [ ] D - Look at similar examples in documentation
-- [ ] E - Combination
+- [x] C - Spend time debugging/experimenting
+- [x] D - Look at similar examples in documentation
+- [x] E - Combination
 
 **I3.** What's your biggest concern about this project?
 ```
-[Free text answer - no right/wrong]
+[If thi is a good way to learn and improve knwledge? I hope it will fit me.]
 ```
 
 **I4.** What specific part would you like to focus on first?
-- [ ] A - Backend/API development
-- [ ] B - Frontend/UI
+- [x] A - Backend/API development
+- [x] B - Frontend/UI
 - [ ] C - Database design
-- [ ] D - DevOps/Deployment
-- [ ] E - AI/Chatbot
-- [ ] F - Project management setup
+- [x] D - DevOps/Deployment
+- [x] E - AI/Chatbot
+- [x] F - Project management setup
 
 ---
 

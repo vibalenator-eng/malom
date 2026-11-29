@@ -9,12 +9,18 @@ def c(suit, rank):
 
 
 def game(hands, stock=None, trump_card=None, trump="makk", **kwargs):
-    return Game(hands=hands, stock=stock or [], trump_card=trump_card, trump=trump,
-                points=[0, 0], meld_points=[0, 0], won_trick=[False, False], tricks=[0, 0],
-                last_trick=[], **kwargs)
+    defaults = {"points": [0, 0], "meld_points": [0, 0], "won_trick": [False, False],
+                "tricks": [0, 0], "last_trick": []}
+    defaults.update(kwargs)
+    return Game(hands=hands, stock=stock or [], trump_card=trump_card, trump=trump, **defaults)
 
 
 class SnapszerRulesTests(unittest.TestCase):
+    def test_custom_name_and_selected_starter_are_used(self):
+        match = Game.new(seed=1, starting_player=1, names=["Balázs", "Számítógép"])
+        self.assertEqual(match.turn, 1)
+        self.assertEqual(match.message, "Számítógép kezd. Sok sikert!")
+
     def test_deck_and_initial_deal(self):
         self.assertEqual(len(make_deck()), 20)
         self.assertEqual(len({card["id"] for card in make_deck()}), 20)
@@ -145,6 +151,30 @@ class SnapszerRulesTests(unittest.TestCase):
         match.play(1, "makk.A")
         self.assertEqual(len(match.stock), 1)
         self.assertEqual([len(hand) for hand in match.hands], [1, 1])
+
+    def test_deal_result_awards_one_two_or_three_match_points(self):
+        match = game([[], []], points=[66, 33], won_trick=[True, True], tricks=[2, 1],
+                     finished=True, winner=0, end_reason="elérte a 66 pontot")
+        self.assertEqual(match.deal_result()["game_points"], 1)
+        match = game([[], []], points=[66, 20], won_trick=[True, True], tricks=[2, 1],
+                     finished=True, winner=0, end_reason="elérte a 66 pontot")
+        self.assertEqual(match.deal_result()["game_points"], 2)
+        match = game([[], []], points=[66, 0], won_trick=[True, False], tricks=[2, 0],
+                     finished=True, winner=0, end_reason="elérte a 66 pontot")
+        self.assertEqual(match.deal_result()["game_points"], 3)
+
+    def test_failed_cover_uses_tricks_at_time_of_cover(self):
+        match = game([[], []], points=[22, 44], won_trick=[True, True], tricks=[1, 2],
+                     closed_by=0, closed_opponent_had_trick=False, finished=True, winner=1,
+                     end_reason="a takaró nem érte el a 66 pontot")
+        self.assertEqual(match.deal_result()["game_points"], 3)
+        match.closed_opponent_had_trick = True
+        self.assertEqual(match.deal_result()["game_points"], 2)
+
+    def test_open_talon_last_trick_is_one_point(self):
+        match = game([[], []], points=[47, 53], won_trick=[True, True], tricks=[2, 3],
+                     finished=True, winner=1, end_reason="az utolsó ütést vitte")
+        self.assertEqual(match.deal_result(), {"winner": 1, "game_points": 1, "category": "utolso_utes"})
 
 
 if __name__ == "__main__":

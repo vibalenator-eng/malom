@@ -4,6 +4,7 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import random
 import secrets
 import threading
 import urllib.parse
@@ -11,10 +12,18 @@ import urllib.parse
 from ai import LEVELS, choose_move, observation
 from rules import Game
 from training_data import make_record, save_game, stats as training_stats
+from learning import learning_status, level6_status
 
 ROOT = Path(__file__).resolve().parent
 ROOMS: dict[str, dict] = {}
 LOCK = threading.RLock()
+
+
+def player_name(value, fallback: str) -> str:
+    """Return a short display name without the old colour-name defaults."""
+    if not isinstance(value, str):
+        return fallback
+    return value.strip()[:18] or fallback
 
 
 def ai_action(game: Game, difficulty: int) -> dict:
@@ -28,6 +37,63 @@ def ai_action(game: Game, difficulty: int) -> dict:
     card, declare = choose_move(game, difficulty)
     game.play(player, card["id"], declare)
     return {"observation": state, "action": {"card": card["id"], "declare": declare}}
+
+
+def active_model_version() -> int | None:
+    """Read model metadata only; browser requests never trigger training."""
+    if 6 not in LEVELS:
+        return None
+    try:
+        from learning import load_active_model
+        model = load_active_model()
+        return model.get("model_version") if model else None
+    except OSError:
+        return None
+
+
+def _start_deal(room: dict) -> None:
+    """Replace only the current deal, preserving the room's match score."""
+    starter = random.randrange(2) if room["mode"] == "ai" else 0
+    room["game"] = Game.new(starting_player=starter, names=room["names"][:])
+    room["training_samples"] = []
+    room["training_saved"] = False
+    room["training_error"] = None
+    room.pop("training_saved_count", None)
+    if room["mode"] == "ai" and room["game"].turn == 1:
+        room["training_samples"].append(ai_action(room["game"], room["difficulty"]))
+
+
+def _save_finished_ai_deal(room: dict) -> None:
+    """Archive exactly one human-vs-AI deal, whether or not it is a Bummerl."""
+    game = room["game"]
+    if room["mode"] != "ai" or not game.finished or room["training_saved"]:
+        return
+    try:
+        room["training_saved_count"] = save_game(make_record(
+            room["difficulty"], room["training_samples"], game.winner, game.points[:], game.end_reason,
+            active_model_version() if room["difficulty"] == 6 else None))
+        room["training_saved"] = True
+        print(f"Tanulási parti mentve ({room['training_saved_count']}/{training_stats()['capacity']}): {training_stats()['format']}")
+    except OSError as exc:
+        room["training_error"] = str(exc)
+        print(f"Nem sikerült a tanulási partit menteni: {exc}")
+
+
+def _score_finished_deal(room: dict) -> None:
+    """Score an ended deal once; safe to call from a polling-backed room."""
+    game, match = room["game"], room["match"]
+    if not game.finished or match["scored_current_deal"]:
+        return
+    result = game.deal_result()
+    if result is None:
+        return
+    if match["enabled"]:
+        match["scores"][result["winner"]] += result["game_points"]
+        if match["scores"][result["winner"]] >= match["target"]:
+            match["winner"] = result["winner"]
+    match["last_result"] = result
+    match["scored_current_deal"] = True
+    _save_finished_ai_deal(room)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -74,8 +140,15 @@ class Handler(BaseHTTPRequestHandler):
         if room["mode"] == "online" and not room["tokens"][1]:
             names[1] = "Várakozás..."
         view = room["game"].view(player, "", room["code"], room["mode"], names)
+        match = room["match"]
+        view["match"] = {
+            "enabled": match["enabled"], "target": match["target"], "scores": match["scores"][:],
+            "deal_number": match["deal_number"], "winner": match["winner"],
+            "last_result": match["last_result"], "can_next_deal": bool(room["game"].finished and (not match["enabled"] or match["winner"] is None)),
+        }
         if room["mode"] == "ai":
             view["ai_difficulty"] = room["difficulty"]
+            view["level6"] = level6_status()
             if room["game"].finished:
                 view["training_archive"] = {
                     "saved": room["training_saved"],
@@ -88,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/ai/stats":
-            return self._send(200, training_stats())
+            return self._send(200, {**training_stats(), **learning_status()})
         if parsed.path == "/":
             return self._send(200, (ROOT / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
         if parsed.path.startswith("/static/"):
@@ -129,16 +202,26 @@ class Handler(BaseHTTPRequestHandler):
                     while code in ROOMS:
                         code = secrets.token_urlsafe(4).replace("-", "").replace("_", "").upper()[:6]
                     token = secrets.token_urlsafe(24)
-                    game = Game.new()
+                    names = [
+                        player_name(body.get("name"), "Human"),
+                        "Számítógép" if mode == "ai" else "Második játékos",
+                    ]
                     tokens = [token, None]
                     if mode == "ai":
                         tokens[1] = "AI"
                     elif mode == "hotseat":
                         tokens[1] = token
-                    room = {"code": code, "mode": mode, "tokens": tokens, "names": [body.get("name") or "Piros", "Kék" if mode != "ai" else "Számítógép"], "game": game,
-                            "difficulty": difficulty, "training_samples": [], "training_saved": False, "training_error": None}
+                    match_enabled = body.get("match", True)
+                    if type(match_enabled) is not bool:
+                        raise ValueError("A játékhossz érvénytelen.")
+                    room = {"code": code, "mode": mode, "tokens": tokens, "names": names,
+                            "difficulty": difficulty, "training_samples": [], "training_saved": False, "training_error": None,
+                            "match": {"enabled": match_enabled, "target": 7, "scores": [0, 0],
+                                      "deal_number": 1, "winner": None, "last_result": None,
+                                      "scored_current_deal": False}}
+                    _start_deal(room)
                     ROOMS[code] = room
-                return self._send(201, {"code": code, "token": token, "player": 0})
+                return self._send(201, {"code": code, "token": token, "player": room["game"].turn if mode == "hotseat" else 0})
             parts = parsed.path.strip("/").split("/")
             if len(parts) == 4 and parts[:2] == ["api", "rooms"] and parts[3] == "join":
                 with LOCK:
@@ -149,7 +232,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("A szoba már megtelt.")
                     token = secrets.token_urlsafe(24)
                     room["tokens"][1] = token
-                    room["names"][1] = body.get("name") or "Kék"
+                    room["names"][1] = player_name(body.get("name"), "Második játékos")
+                    room["game"].names = room["names"][:]
                     return self._send(200, {"code": room["code"], "token": token, "player": 1})
             if len(parts) == 4 and parts[:2] == ["api", "rooms"] and parts[3] == "act":
                 with LOCK:
@@ -175,19 +259,25 @@ class Handler(BaseHTTPRequestHandler):
                         game.exchange_trump(player)
                     else:
                         raise ValueError("Ismeretlen lépés.")
-                    if room["mode"] == "ai" and game.finished and not room["training_saved"]:
-                        try:
-                            room["training_saved_count"] = save_game(make_record(room["difficulty"], room["training_samples"], game.winner,
-                                                                                   game.points[:], game.end_reason))
-                            room["training_saved"] = True
-                            print(f"Tanulási parti mentve ({room['training_saved_count']}/{training_stats()['capacity']}): {training_stats()['format']}")
-                        except OSError as exc:
-                            room["training_error"] = str(exc)
-                            print(f"Nem sikerült a tanulási partit menteni: {exc}")
+                    _score_finished_deal(room)
                     view = self._view(room, player)
                     if recent_opponent_trick:
                         view["recent_opponent_trick"] = recent_opponent_trick
                     return self._send(200, view)
+            if len(parts) == 4 and parts[:2] == ["api", "rooms"] and parts[3] == "next-deal":
+                with LOCK:
+                    room = self._room(parts[2])
+                    self._player(room, body.get("token", ""))
+                    if not room["game"].finished:
+                        raise ValueError("A következő leosztás csak a jelenlegi végén indítható.")
+                    if room["match"]["enabled"] and room["match"]["winner"] is not None:
+                        raise ValueError("A Bummerl már véget ért. Indíts új teljes partit.")
+                    room["match"]["deal_number"] += 1
+                    room["match"]["scored_current_deal"] = False
+                    room["match"]["last_result"] = None
+                    _start_deal(room)
+                    player = self._player(room, body.get("token", ""))
+                    return self._send(200, self._view(room, player))
         except KeyError as exc:
             return self._send(404, {"error": str(exc)})
         except PermissionError as exc:

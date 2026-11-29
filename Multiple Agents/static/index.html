@@ -11,7 +11,7 @@
   <main class="shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><div><p class="eyebrow">MAGYAR KÁRTYAJÁTÉK</p><h1>Húzós snapszer</h1></div></div>
-      <button id="newGameTop" class="quiet hidden">Új játék</button>
+      <button id="newGameTop" class="quiet hidden">Új játék a géppel</button>
     </header>
 
     <section id="lobby" class="lobby">
@@ -23,7 +23,12 @@
       </div>
       <div class="lobby-card">
         <label for="playerName">A neved</label>
-        <input id="playerName" maxlength="18" placeholder="Piros" autocomplete="nickname">
+        <input id="playerName" maxlength="18" placeholder="Írd be a neved" autocomplete="nickname">
+        <label for="gameLength">Játékhossz</label>
+        <select id="gameLength">
+          <option value="bummerl" selected>Teljes parti — Bummerl, 7 játszmapontig</option>
+          <option value="quick">Gyors leosztás — egyetlen 66 pontos kör</option>
+        </select>
         <label for="aiDifficulty">Gép nehézsége</label>
         <select id="aiDifficulty">
           <option value="1">1 · Kezdő</option>
@@ -41,18 +46,19 @@
         <div class="join-row"><input id="roomCode" maxlength="6" placeholder="SZÓBAKÓD" aria-label="Szobakód"><button id="joinButton" class="join">Csatlakozás</button></div>
         <p id="lobbyError" class="error" role="alert"></p>
         <p class="small-note">Online játékhoz mindkét játékos ugyanazt a címet nyissa meg. Interneten kívülről nyilvános tárhely szükséges.</p>
+        <div id="aiStatusLobby" class="ai-status" aria-live="polite">AI és tanulás állapotának betöltése…</div>
       </div>
     </section>
 
     <section id="game" class="game hidden">
       <div class="game-head">
         <div><p class="eyebrow" id="modeLabel">JÁTÉK</p><h2 id="turnLabel">Te következel</h2></div>
-        <div id="roomBadge" class="room-badge hidden"><span>MEGHÍVÓKÓD</span><strong id="roomCodeLabel"></strong><button id="copyButton" title="Kód másolása">Másolás</button></div>
+        <div id="roomBadge" class="room-badge hidden"><span>MEGHÍVÓKÓD</span><strong id="roomCodeLabel"></strong><button id="copyButton" title="Kód másolása">Másolás</button><small>Másik gép: http://&lt;a szerver gépének IPv4-címe&gt;:8000 + ez a kód</small></div>
       </div>
       <div class="table-layout">
         <section class="table" aria-label="Játéktér">
           <div class="opponent">
-            <div class="avatar" id="opponentAvatar">K</div><div><strong id="opponentName">Kék</strong><span id="opponentMeta">5 lap</span></div>
+            <div class="avatar" id="opponentAvatar">E</div><div><strong id="opponentName">Ellenfél</strong><span id="opponentMeta">5 lap</span></div>
             <div id="opponentCards" class="back-cards" aria-label="Ellenfél lefordított lapjai"></div>
           </div>
           <div class="play-area">
@@ -64,7 +70,7 @@
             </div>
             <div class="trump-info"><span id="trumpIcon" class="trump-icon" aria-hidden="true"></span><span>Adu <b id="trumpLabel">Piros</b></span><div id="trumpCard"></div><span id="stockLabel" class="stock-label">9 lap a talonban</span></div>
           </div>
-          <div class="player-row"><div class="avatar player-avatar">P</div><div><strong id="playerNameLabel">Piros</strong><span id="playerMeta">5 lap • 0 pont</span></div><span id="turnPill" class="turn-pill">TE JÖSSZ</span></div>
+          <div class="player-row"><div class="avatar player-avatar" id="playerAvatar">H</div><div><strong id="playerNameLabel">Human</strong><span id="playerMeta">5 lap • 0 pont</span></div><span id="turnPill" class="turn-pill">TE JÖSSZ</span></div>
           <div id="marriageInline" class="marriage-inline">
             <div id="marriageHeading" class="marriage-heading hidden">20 / 40 bemondás: válassz egy lapot a párból.</div>
             <div id="marriages" class="marriages" aria-live="polite"></div>
@@ -73,8 +79,10 @@
           <div id="hand" class="hand" aria-label="Saját lapjaid"></div>
         </section>
         <aside class="side-panel">
-          <div class="score-card"><p class="eyebrow">PONTSZÁM</p><div class="score-line"><span id="scoreName0">Piros</span><b id="score0">0</b></div><div class="score-line"><span id="scoreName1">Kék</span><b id="score1">0</b></div><div class="target"><span></span><small>CÉL: 66 PONT</small></div></div>
+          <div class="score-card"><p class="eyebrow">LEOSZTÁS PONTSZÁMA</p><div class="score-line"><span id="scoreName0">Human</span><b id="score0">0</b></div><div class="score-line"><span id="scoreName1">Ellenfél</span><b id="score1">0</b></div><div class="target"><span></span><small>CÉL: 66 PONT</small></div></div>
+          <div id="matchCard" class="score-card"><p class="eyebrow" id="matchTitle">BUMMERL</p><div class="score-line"><span id="matchName0">Human</span><b id="matchScore0">0</b></div><div class="score-line"><span id="matchName1">Ellenfél</span><b id="matchScore1">0</b></div><div class="target"><span></span><small id="matchTarget">CÉL: 7 JÁTSZMAPONT</small></div><p id="matchResult" class="hint"></p><button id="nextDealButton" class="action hidden">Következő leosztás</button></div>
           <div class="action-card"><p class="eyebrow">JÁTÉKLEHETŐSÉGEK</p><button id="closeButton" class="action" disabled aria-describedby="closeReason">Talon betakarása</button><small id="closeReason" class="action-reason"></small><button id="exchangeButton" class="action" disabled aria-describedby="exchangeReason">Adu Alsó cseréje</button><small id="exchangeReason" class="action-reason"></small><p id="actionHint" class="hint">Válassz ki egy lapot a kijátszáshoz.</p></div>
+          <div id="aiStatusGame" class="ai-status" aria-live="polite">AI és tanulás állapotának betöltése…</div>
           <button id="leaveButton" class="leave">Kilépés a játékból</button>
         </aside>
       </div>

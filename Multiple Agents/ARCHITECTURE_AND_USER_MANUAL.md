@@ -27,13 +27,17 @@ flowchart LR
 
 | File | Responsibility |
 | --- | --- |
-| `rules.py` | Creates the 20-card deck; deals cards; computes legal plays; resolves tricks; draws cards; tracks points, marriages, talon closure, and the winner. It does not depend on the browser or HTTP server. |
+| `rules.py` | Creates the 20-card deck; deals cards; selects the opening player; computes legal plays; resolves tricks; draws cards; tracks points, marriages, talon closure, and the winner. It does not depend on the browser or HTTP server. |
 | `server.py` | Serves static files and JSON API routes, creates and joins rooms, authenticates each seat, validates actions through the game state, runs the selected AI level, and returns a player-specific view. |
-| `ai.py` | Implements the five selectable opponent levels. The upper two levels sample possible unseen-card distributions and simulate the current trick. It records only the computer's own hand and public information for future learning. |
-| `training_data.py` | Saves completed human-versus-computer games as bounded JSON Lines (JSONL) records for later offline learning and evaluation. |
+| `ai.py` | Implements the five baseline opponent levels plus the sixth, model-backed learner level. Level 6 uses an active, evaluated local model when one exists; otherwise it safely falls back to the level-3 strategy. It records only the computer's own hand and public information for future learning. |
+| `training_data.py` | Saves completed human-versus-computer games as bounded JSON Lines (JSONL) records with provenance for later offline learning and evaluation, and keeps the self-play archive separate. |
+| `self_play.py` | Tudatosan indított, seedelt gép–gép futtató. A két AI ugyanazon szabálymotoron keresztül játszik, váltakozó kezdéssel; a futás külön önjátszás-archívumba ment. |
+| `learning.py` | Külön modelljelölt-, aktív modell- és modellregiszter-kezelés; csak értékelt jelöltet léptet aktívvá. |
+| `train_policy.py` | Kézzel indított, offline batch tanítási és értékelési parancs. |
+| `test_learning.py` | A tanítási küszöböt, modellpromóciót, visszaállítási biztonságot és 6-os szintű visszaesést ellenőrzi. |
 | `static/index.html` | Defines the Hungarian lobby, table, score panel, and game controls. |
 | `static/style.css` | Provides the responsive card-table appearance and responsive layout. Card faces crop the local Hungarian Tell sheet as a sprite. |
-| `static/app.js` | Calls the API, polls for updates, and renders only the current browser player's cards and legal options. It maps each card to its image-sheet row and column, and draws inline SVG suit marks: heart for Piros, bell for Tök, leaf for Zöld, and acorn for Makk. It does not decide game rules. |
+| `static/app.js` | Calls the API, polls for updates, renders only the current browser player's cards and legal options, and displays player names plus their first-letter avatars. It maps each card to its image-sheet row and column, and draws inline SVG suit marks: heart for Piros, bell for Tök, leaf for Zöld, and acorn for Makk. It does not decide game rules. |
 | `static/original-hungarian-tell-set.jpg` | The attributed Tell-card sprite sheet used for card faces. See [`ASSETS.md`](./ASSETS.md) for credit and license. |
 | `test_rules.py` | Focused rule checks for the deck, deal, trick resolution, draw order, forced play, marriages, hidden hands, and talon closure. |
 | `test_ai.py` | Checks that all five difficulty levels return legal moves without changing the live game state. |
@@ -42,12 +46,14 @@ flowchart LR
 ### Room and request flow
 
 1. The browser sends `POST /api/rooms` to create a room. For a computer game, the JSON body includes the chosen difficulty level.
-2. The server creates a shuffled game and returns a room code plus an unguessable seat token. In online mode, the second player submits the room code to `POST /api/rooms/{code}/join` and receives a different token.
+2. The server creates a shuffled game and returns a room code plus an unguessable seat token. In a computer game, it randomly selects the human or computer to start; if the computer starts, it immediately leads one card before the first player view is returned. In online mode, the second player submits the room code to `POST /api/rooms/{code}/join` and receives a different token.
 3. The browser polls `GET /api/rooms/{code}?token=...` roughly once a second. Each response contains that seat's own hand and the IDs of its legal cards. The other player's hand and the deck order are never included in the response.
 4. A play, exchange, or talon-cover action is submitted to `POST /api/rooms/{code}/act`. The server checks the token, turn, card, and action before changing game state.
 5. In AI mode, the server passes the current game state to `ai.py`, applies the computer's action through `rules.py`, and returns the updated view. A completed computer game is saved once to the training archive.
 
 Room state and seat tokens live in the server process's memory. Restarting the process removes all active rooms. The browser stores its room code and token locally to make a page refresh reconnect to a still-running room. Completed computer games are a separate persistent archive under `data/`; two-player and hot-seat deals are not saved there.
+
+A gép–gép önjátszás nem a böngészős szerver indításakor fut. Külön parancssori kísérlet, ezért nem zavarja a nyitott emberi játékszobákat és nem módosítja azok állapotát.
 
 ### How the server works and who talks to it
 
@@ -99,19 +105,63 @@ House rules vary. The prototype uses one documented two-player draw-pile variant
 - The first player to reach 66 wins. If the open talon is exhausted and the deal ends before anyone gets 66, the last trick wins.
 - Each trick's card points are awarded together to the player who wins that trick, including the card played by the opponent. At the end, the table displays the winner's name and the final score.
 
+### Leosztás és teljes parti (Bummerl)
+
+A **leosztás** kártyapontjai és a **Bummerl** játszmapontjai két külön számláló. Egy leosztás célja továbbra is 66 kártyapont. A lobbyban választható:
+
+- **Teljes parti — Bummerl:** ez az alapértelmezés. Több leosztásból áll; aki először elér 7 játszmapontot, megnyeri a teljes partit.
+- **Gyors leosztás:** egyetlen, 66 pontig tartó leosztás. A győztes és a kártyapontok látszanak, de nincs összesített Bummerl-pontozás.
+
+A Bummerlben a leosztás győztese általában 1–3 játszmapontot kap:
+
+- **1 pont:** a vesztesnek legalább 33 kártyapontja van;
+- **2 pont (Schneider):** a vesztesnek 0–32 kártyapontja van, de vitt legalább egy ütést;
+- **3 pont (Schwarz):** a vesztes egyetlen ütést sem vitt.
+
+Ha a nyitott talon elfogy, és senki sem ért el 66 pontot, az utolsó ütés nyertese mindig 1 játszmapontot kap. Betakart talonnál a betakaró játékosnak 66-ot kell elérnie; ha nem sikerül, az ellenfél 2 pontot kap, vagy 3-at, ha a betakarás pillanatáig még egy ütést sem vitt. A szabálymotor ezt a betakaráskori állapotot külön eltárolja, ezért az eredmény nem a képernyő szövegéből következik.
+
 ### Computer levels and learning archive
 
-The lobby offers five selectable levels:
+The lobby offers five baseline levels and a sixth learner level when an active evaluated model exists:
 
 1. **Kezdő:** chooses a random legal card.
 2. **Könnyű:** prefers a low-point winning card, or discards a low-point card when it cannot win.
 3. **Közepes:** weighs trick value, card rank, and keeping trump; it exchanges the trump Alsó when the exposed trump is available.
 4. **Nehéz:** evaluates each move over 24 randomly dealt possibilities for the unseen cards.
-5. **Mester:** uses the same current-trick search over 96 possible unseen-card distributions.
-
 Search levels do not know the opponent's actual hand or the talon's real order. They sample plausible unseen cards and use a simple response policy to estimate the result. This is a stronger decision aid, not a perfect solver.
 
-Level 6 (**Tanuló**) is shown as unavailable while its data collection is prepared. The app saves each completed human-versus-computer deal to `data/ai_training_games.jsonl`, one compact JSON object per line. The `data` folder and JSONL file are created only when the first AI game is completed while this updated server is running; starting the server alone does not create them. Games played before this version was started are not saved retroactively. A record includes the chosen difficulty, score, winner, the computer's own observed hand, public state, legal moves, and the computer's decisions with a final win/loss reward. It does not store the human's hidden hand or the undealt talon order. Games are not used to update AI behavior yet: an offline training and evaluation step still needs to be implemented before level 6 can learn from them.
+5. **Mester:** samples 192 possible hidden-card distributions and uses a bounded rollout that can look ahead through up to two tricks. It remains local, uses only its own hand plus public information, and is benchmarked against lower levels.
+6. **Tanuló:** uses an active, evaluated local model. The browser enables this level only after a model passes the offline promotion gate; without an active model, the engine safely falls back to the level-3 strategy.
+
+The app saves each completed human-versus-computer deal to `data/ai_training_games.jsonl`, one compact JSON object per line. New records carry `source: "human_vs_ai"` and the model version; older records remain valid legacy human-versus-AI examples. The data folder and JSONL file are created only when the first AI game is completed while this updated server is running. A record includes the chosen difficulty, score, winner, the computer's own observed hand, public state, legal moves, and the computer's decisions with a final win/loss reward. It does not store the human's hidden hand or the undealt talon order.
+
+### Gép–gép önjátszás
+
+A meglévő `data/ai_training_games.jsonl` fájl a humán–gép játszmák archívuma. A rekordokban a gép saját döntései és a játszma végeredménye szerepel; ezek értékes összehasonlítási példák, de nem jelentenek önmagukban emberi játékstílus-modellt.
+
+A gép–gép kísérletek külön a `data/self_play_games.jsonl` fájlba kerülnek. Minden rekord `source: "self_play"` jelölést, verziót, seedet, kezdő játékost, a két AI-szintet, eredményt, pontszámot és mindkét oldal döntéseit tartalmazza. A két archívumot nem szabad jelöletlenül összekeverni.
+
+Futtatási példa:
+
+```powershell
+python self_play.py --games 100 --player0-level 3 --player1-level 5 --seed 12345
+```
+
+A `--seed` ugyanazokkal a paraméterekkel újrafuttatható kísérletet tesz lehetővé. A futtató váltogatja a kezdő ülést: az első, harmadik stb. játszmában a 0. ülés, a második, negyedik stb. játszmában az 1. ülés kezd. A futás összegzi a két AI győzelmeit, a kezdések számát és az átlagos pontkülönbséget.
+
+Az önjátszás **nem indul el magától** sem a böngészőben, sem a játékszerveren. Kizárólag a fenti `self_play.py` parancs kézi futtatásakor játszik egymással két AI. A lobby és a játékoldal **AI és tanulás** kártyája ezért állapotjelző: megmutatja a mentett ember–gép és gép–gép leosztások számát, az aktív Tanuló modell verzióját (ha van), a következő modelljelöltig hiányzó adatmennyiséget, valamint az utolsó jelölt 20 meccses ellenőrzésének eredményét. Nem indít önjátszást vagy tanítást.
+
+### Offline batch tanítás és a 6-os szint
+
+A 6-os szint nem tanul át egyetlen böngészős játék vagy lapkijátszás közben. A szerver kizárólag adatot gyűjt; a tanítás külön, kézzel indított helyi folyamat. Ez védi a játékot attól, hogy egy rövid vagy torz sorozat közben rosszabbá váljon.
+
+```powershell
+python train_policy.py
+```
+
+A parancs csak akkor készít modelljelöltet, ha a modellregiszter utolsó feldolgozási pontja óta legalább 20 új humán–AI rekord vagy 50 új rekord érkezett összesen. A jelölt csak ezután mérkőzik meg 20 elkülönített, seedelt, váltakozó kezdésű AI–AI játékban az 5-ös szintű Mester ellen. Az értékelő seedek nem lehetnek a self-play tanítóarchívum seedjei.
+
+Sikeres, 50% feletti győzelmi arányú jelöltből atomikusan új aktív modell lesz. A rendszer megtartja az előző aktív modellt visszaállítás céljára. Sikertelen jelölt nem változtatja meg a játékban használt modellt. Az aktív modell állapota és verziója a böngészős 6-os szint engedélyezését is vezérli.
 
 The default archive limit is **1,000 completed AI games**. When it fills, each new record replaces the oldest one. To allow up to **10,000** instead, set this environment variable before starting the server:
 
@@ -136,11 +186,12 @@ Open <http://localhost:8000> in a modern browser. Leave the terminal running for
 
 ### Play against the computer
 
-1. Enter a name if you like.
-2. Choose a level from **Gép nehézsége** (1–5), then choose **Játék a gép ellen**. The sixth, **Tanuló**, remains disabled while the archive and future learning algorithm are prepared.
-3. Click one of your highlighted/legal cards to play it. The computer responds automatically. Its completed trick remains visible for five seconds before your next response is enabled.
+1. Enter your name. It appears in your player row, score line, first-letter avatar, and turn messages. If left empty, the app uses `Human`.
+2. A **Játékhossz** mezőben válaszd a **Teljes parti — Bummerl** módot (alapértelmezett, 7 játszmapontig), vagy a **Gyors leosztást**. Ezután válassz szintet a **Gép nehézsége** mezőben, majd kattints a **Játék a gép ellen** gombra. A hatodik, **Tanuló** csak akkor választható, ha van aktív, ellenőrzött helyi modell; addig a lobby jelzi, hogy előkészítés alatt áll.
+3. At the beginning of each computer game, the human or computer is randomly selected to lead. If the computer starts, respond to its visible first card. Click one of your highlighted/legal cards to play it. The computer responds automatically. Its completed trick remains visible for five seconds before your next response is enabled.
 4. When talon covering or trump exchange is legal, its action appears in the right-hand panel. A 20/40 marriage appears as two buttons directly above your hand when you lead with a same-suit Király + Felső. Choose the button for the card you want to play; that click both announces the marriage and plays that card. You do not select both cards.
-5. The first player to 66 wins the deal. At the end, the page confirms whether the game was written to the local JSONL archive and shows the saved-game count. The PowerShell window also prints a save confirmation or the file-system error.
+5. Aki először eléri a 66-ot, megnyeri a leosztást. Teljes partiban a jobb oldali **BUMMERL** kártya az összesített 7 pontos állást és az adott leosztás 1/2/3 pontos eredményét is mutatja. A **Következő leosztás** megtartja ezt az összesített állást; 7 pont elérése után a Bummerl lezárul.
+6. Minden befejezett gép elleni leosztás külön mentődik a helyi JSONL archívumba, Bummerl közben is. A képernyő és a PowerShell ablak jelzi a mentés eredményét.
 
 If the final message says the server did not send a save status, stop the server with `Ctrl+C`, start `python .\server.py` again from the `Multiple Agents` directory, and hard-refresh the browser with `Ctrl+F5`. That message means the browser did not receive the archive status field from the server version it was connected to. The current server also provides `GET /api/ai/stats` to verify the saved-game count.
 
@@ -153,15 +204,18 @@ If the final message says the server did not send a save status, stop the server
 
 1. On the host device, run the server and open it using `http://localhost:8000`.
 2. Choose **Szoba létrehozása**. The table shows a room code.
-3. Find the host computer's local IP address. On Windows, `ipconfig` shows it as the IPv4 address for the connected network adapter.
-4. The other player opens `http://<host-LAN-IP>:8000` on the same Wi-Fi/network and enters the room code.
-5. Play in turn. Both browsers poll the same server room for game updates.
+3. Find the host computer's local IP address. On Windows, `ipconfig` shows it as the IPv4 address for the connected network adapter; például ha ez `192.168.2.18`, akkor a megnyitandó cím `http://192.168.2.18:8000`.
+4. A másik játékos ugyanazon a Wi-Fi-n vagy helyi hálózaton megnyitja ezt a címet, majd beírja a hatkarakteres szobakódot.
+5. A szobát létrehozó játékos által választott játékhossz érvényes a teljes szobára. Bummerlben mindkét böngésző ugyanazt a közös, 7 pontos állást és a leosztások eredményét látja.
 
 If the other device cannot open the page, check that both devices are on the same network and that the host firewall allows Python to receive connections on port 8000.
 
-### Start another deal or leave
+### Új játék, következő leosztás vagy kilépés
 
-Choose **Új játék** or **Kilépés a játékból** to return to the lobby. New rooms start with a fresh shuffle; the prototype does not maintain a match score across deals.
+- Az **Új játék a géppel** ugyanabban a böngészőablakban azonnal új gép elleni szobát indít a jelenlegi névvel, nehézséggel és játékhosszal. Bummerl választásakor ez új, 0–0-s teljes partit jelent; a félbehagyott leosztás nem folytatható.
+- Egy befejezett Bummerl-leosztás után a **Következő leosztás** ugyanabban a szobában marad, és megtartja az összesített játszmapontokat.
+- A **Kilépés a játékból** leállítja az adott böngésző frissítését, törli a helyi belépési adatot, és visszavisz a kezdőképernyőre.
+- Minden új leosztás új keveréssel indul. AI-módban a kezdő játékos leosztásonként véletlenül választódik ki.
 
 ## 6. Run the focused checks
 
