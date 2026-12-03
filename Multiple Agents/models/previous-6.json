@@ -1,0 +1,56 @@
+{
+  "base_model_version": null,
+  "evaluation": {
+    "evaluation_seeds": [
+      910000,
+      910001,
+      910002,
+      910003,
+      910004,
+      910005,
+      910006,
+      910007,
+      910008,
+      910009,
+      910010,
+      910011,
+      910012,
+      910013,
+      910014,
+      910015,
+      910016,
+      910017,
+      910018,
+      910019
+    ],
+    "games": 20,
+    "passed": true,
+    "seed": 910000,
+    "wins": 14
+  },
+  "kind": "reward_weighted_policy",
+  "model_version": 6,
+  "training_decisions": 4031,
+  "training_record_counts": {
+    "aggregate": 346,
+    "human": 140,
+    "self_play": 206
+  },
+  "weights": {
+    "declare:False": -0.0954,
+    "declare:True": 0.315,
+    "leading:False": -0.1871,
+    "leading:True": 0.048,
+    "rank:10": -0.0308,
+    "rank:A": 0.1231,
+    "rank:Alo": -0.2936,
+    "rank:F": -0.1166,
+    "rank:K": -0.0047,
+    "takes:False": -0.1098,
+    "takes:True": 0.0771,
+    "talon_open:False": -0.0846,
+    "talon_open:True": -0.0616,
+    "trump:False": -0.1302,
+    "trump:True": 0.1027
+  }
+}
